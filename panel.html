@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Klario</title>
+<style>
+  :root { color-scheme: light dark; accent-color: var(--acento); --fondo: light-dark(#fff, #17151e); --texto: light-dark(#1d1a29, #efedf6);
+    --suave: light-dark(#5d5870, #aea8c0); --borde: light-dark(#dedae9, #353143); --control: light-dark(#8a849c, #777089);
+    --acento: light-dark(#5a22c8, #c0a8ff); --tinte: light-dark(#f1ecfd, #282139); }
+  * { box-sizing: border-box; scrollbar-color: var(--control) transparent; }
+  [hidden] { display: none !important; }
+  ::selection { background: var(--acento); color: var(--fondo); }
+  body { display: flex; flex-direction: column; height: 100vh; margin: 0; background: var(--fondo); color: var(--texto); font: 14px/1.5 system-ui, sans-serif; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 20px; line-height: 1.3; text-wrap: balance; }
+  h2 { font-size: 14px; }
+  h3 { font-size: 13px; }
+  a { color: var(--acento); text-underline-offset: 2px; }
+  label { display: block; margin: 16px 0 4px; }
+  input, textarea, select, button { min-height: 36px; padding: 6px 10px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--control); border-radius: 8px; caret-color: var(--acento); }
+  input, textarea, select { width: 100%; }
+  input::placeholder { color: var(--suave); opacity: 1; }
+  select option { background: var(--fondo); }
+  textarea { min-height: 120px; resize: vertical; }
+  button { cursor: pointer; color: var(--acento); }
+  button:hover { background: var(--tinte); }
+  button.principal { background: var(--acento); border-color: var(--acento); color: var(--fondo); font-weight: 600; }
+  button.principal:hover { background: color-mix(in srgb, var(--acento) 88%, var(--texto)); }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  #titulo-ajustes:focus { outline: none; }
+  summary { padding: 8px 0; cursor: pointer; }
+  summary::marker { color: var(--acento); }
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; }
+  .nota { color: var(--suave); font-size: 13px; }
+
+  #barra { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--borde); }
+  #barra img { width: 26px; height: 26px; }
+  #estado { flex: 1; min-width: 0; color: var(--suave); font-size: 13px; }
+  #abrir-ajustes { display: grid; place-items: center; width: 36px; padding: 0; border: 0; }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .alerta { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; background: var(--tinte); border-bottom: 1px solid var(--borde); overflow-wrap: anywhere; }
+  .alerta p { flex: 1; min-width: 0; max-height: 6em; overflow: auto; }
+  #cuenta { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  #bienvenida { margin: auto 0; padding: 24px; overflow: auto; }
+  #bienvenida img { display: block; width: 56px; height: 56px; }
+  #bienvenida h1 { margin: 20px 0 24px; }
+  #bienvenida button { width: 100%; min-height: 44px; }
+
+  #ajustes { flex: 1; min-height: 0; padding: 16px 16px 24px; overflow: auto; }
+  #guia ol { margin: 0 0 8px; padding-left: 20px; }
+  #guia li { margin-bottom: 8px; padding-left: 4px; }
+  #guia li::marker { color: var(--acento); font-weight: 600; }
+  #opcionales > details, #privacidad { margin-top: 12px; border-top: 1px solid var(--borde); }
+  #privacidad { margin-bottom: 12px; }
+  #formulario .fila .principal { flex: 1; }
+
+  #ahora { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #vista { flex: 1; min-height: 0; padding: 16px 16px 24px; overflow: auto; }
+  #pie { padding: 10px 16px 16px; border-top: 1px solid var(--borde); }
+  #pie .fila { gap: 6px; margin-bottom: 10px; }
+  #pie .fila button, .acciones button { min-height: 32px; padding: 4px 9px; font-size: 13px; }
+  #chat { display: flex; gap: 8px; }
+  #chat input { flex: 1; min-width: 0; min-height: 40px; }
+
+  #vacio { padding: 32px 0; color: var(--suave); font-size: 18px; line-height: 1.4; text-wrap: balance; }
+  #respuestas:has(.tarjeta) #vacio, #antes:not(:has(~ .tarjeta)) { display: none; }
+  #antes { margin: 28px 0 8px; }
+  .tarjeta { overflow-wrap: anywhere; }
+  #antes ~ .tarjeta { border-top: 1px solid var(--borde); }
+  .tarjeta:first-child > summary { padding-top: 0; color: var(--suave); }
+  .tarjeta[open] { padding-bottom: 12px; }
+  .tarjeta img { display: block; max-width: 100%; max-height: 200px; margin-bottom: 12px; border: 1px solid var(--borde); border-radius: 8px; }
+  .tarjeta section p { white-space: pre-wrap; }
+  .decir h3 { color: var(--acento); }
+  .tarjeta:first-child .decir p { margin-top: 2px; font-size: 21px; line-height: 1.38; font-weight: 500; text-wrap: pretty; }
+  .entender { margin-top: 16px; }
+  .acciones { margin-top: 16px; gap: 6px; }
+  [aria-busy="true"] .acciones { opacity: .5; }
+
+  #plegados { margin-top: 28px; border-bottom: 1px solid var(--borde); }
+  #plegados:not(:has(> details:not([hidden]))) { display: none; }
+  #plegados > details { border-top: 1px solid var(--borde); }
+  #plegados > details[open] { padding-bottom: 16px; }
+  #lista { margin: 0; padding: 0; list-style: none; }
+  #lista li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; overflow-wrap: anywhere; }
+  #lista span { flex: 1; min-width: 0; }
+  #partes p { margin-top: 8px; }
+
+  #cierre > p, #cierre > section { margin-top: 12px; overflow-wrap: anywhere; }
+  #cierre pre { max-height: 320px; margin: 8px 0; padding: 10px 12px; overflow: auto; background: var(--tinte); border-radius: 8px; font: inherit; white-space: pre-wrap; }
+  fieldset { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+  legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+  fieldset button { display: block; width: 100%; margin-bottom: 6px; color: var(--texto); text-align: left; }
+  fieldset button[aria-pressed="true"] { border-color: var(--acento); background: var(--tinte); }
+  [aria-busy="true"] > .fila button { opacity: .5; }
+</style>
+</head>
+<body>
+<header id="barra" hidden>
+  <img src="iconos/128.png" alt="Klario">
+  <p id="estado" role="status">Abre tu clase en Google Meet.</p>
+  <button type="button" id="abrir-ajustes" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+</header>
+<div role="alert">
+  <div id="llamado" class="alerta" hidden><p></p><button type="button">Quitar</button></div>
+</div>
+<div id="tiempo" class="alerta" hidden>
+  <p><span id="cuenta" role="timer"></span><br><span id="encargo" class="nota"></span></p>
+  <button type="button" aria-label="Quitar el temporizador">Quitar</button>
+</div>
+
+<main id="bienvenida" hidden>
+  <img src="iconos/128.png" alt="Klario">
+  <h1>Klario escucha tu clase de Meet y te dice qué responder cuando el profe pregunta.</h1>
+  <button type="button" id="empezar" class="principal">Empezar</button>
+</main>
+
+<main id="ajustes" hidden>
+  <h1 id="titulo-ajustes" tabindex="-1">Ajustes</h1>
+  <form id="formulario">
+    <details id="guia">
+      <summary>Cómo conseguir la clave</summary>
+      <ol>
+        <li>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> y entra con tu cuenta de Google.</li>
+        <li>Pulsa «Crear clave de API» y cópiala.</li>
+        <li>Pégala aquí abajo y pulsa «Guardar».</li>
+      </ol>
+      <p class="nota">Gemini tiene un plan gratuito con límite de uso; con ese plan, Google puede usar lo que envías para mejorar sus productos. También sirve una clave de <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">Claude</a>, que es de pago.</p>
+    </details>
+    <label for="clave">Clave de API de Gemini o de Claude</label>
+    <input id="clave" type="password" autocomplete="off" required>
+    <div id="opcionales">
+      <label for="modo">Cuándo responder</label>
+      <select id="modo">
+        <option value="todo">Preguntas y actividades</option>
+        <option value="actividades">Solo actividades</option>
+        <option value="yo">Solo cuando yo pregunte</option>
+      </select>
+      <details>
+        <summary>Más opciones</summary>
+    <label for="nombre">Tu nombre y apodos, separados por comas (opcional)</label>
+    <input id="nombre" autocomplete="off" maxlength="200" aria-describedby="ayuda-nombre">
+    <p id="ayuda-nombre" class="nota">Recibirás una notificación cuando los digan en clase.</p>
+    <label for="tono">Tu forma de escribir (opcional)</label>
+    <textarea id="tono" maxlength="3000" aria-describedby="ayuda-tono"></textarea>
+    <p id="ayuda-tono" class="nota">Pega 2 o 3 mensajes tuyos, sin datos privados, para que las respuestas suenen a ti.</p>
+    <label for="materia">Materia de esta clase (opcional)</label>
+    <input id="materia" list="materias" autocomplete="off" maxlength="60" aria-describedby="ayuda-materia">
+    <datalist id="materias"></datalist>
+    <p id="ayuda-materia" class="nota">Cada materia tiene sus apuntes. La próxima vez que entres a la misma sala de Meet se elige sola.</p>
+    <label for="apuntes">Apuntes de la materia (opcional)</label>
+    <textarea id="apuntes" maxlength="40000"></textarea>
+    <label for="cada">Resumen automático</label>
+    <select id="cada">
+      <option value="5">Cada 5 minutos</option>
+      <option value="10">Cada 10 minutos</option>
+      <option value="20">Cada 20 minutos</option>
+      <option value="0">Desactivado</option>
+    </select>
+      </details>
+    </div>
+    <details id="privacidad">
+      <summary>Qué se guarda y qué se envía a la IA</summary>
+      <p class="nota">Lo que se dice en clase se guarda en este computador y se borra a los 7 días; los resúmenes se conservan, y los pendientes también hasta que los marques como listos. Para responder y resumir, se envía una parte a la IA que elegiste, y también tus mensajes de ejemplo, el nombre de la materia y sus apuntes. El resumen final y el quiz envían la clase completa. «Explicar la diapositiva» envía una foto del video más grande de Meet, solo cuando lo pulsas: si nadie está presentando, puede ser la cámara de alguien.</p>
+    </details>
+    <div class="fila">
+      <button class="principal">Guardar</button>
+      <button type="button" id="volver">Volver</button>
+    </div>
+  </form>
+</main>
+
+<div id="ahora" hidden>
+  <main id="vista">
+    <div id="respuestas" aria-live="polite">
+      <p id="vacio">Aquí verás las respuestas, listas para decir en voz alta.</p>
+      <h2 id="antes">Antes en esta clase</h2>
+    </div>
+    <p id="aviso" class="nota" role="status"></p>
+    <div id="plegados">
+      <details id="pendientes" hidden>
+        <summary>Pendientes</summary>
+        <ul id="lista"></ul>
+      </details>
+      <details id="cierre" hidden>
+        <summary>Repasar la clase</summary>
+  <div class="fila">
+    <button type="button" id="resumen-final">Resumen final</button>
+    <button type="button" id="hacer-quiz">Quiz de repaso</button>
+  </div>
+  <p id="avance" class="nota" role="status"></p>
+  <section id="nota-final" aria-label="Resumen final" hidden>
+    <p class="nota">Cópialo y pégalo en una nota nueva de Obsidian llamada «<span></span>».</p>
+    <pre tabindex="0" role="region" aria-label="Texto de la nota"></pre>
+    <button type="button">Copiar</button>
+  </section>
+  <section id="quiz" aria-label="Quiz de repaso" hidden></section>
+  <section id="resumenes" hidden>
+    <h2>Resúmenes de la clase</h2>
+    <div id="partes"></div>
+  </section>
+      </details>
+    </div>
+  </main>
+  <footer id="pie">
+    <div class="fila">
+      <button type="button" id="pedido">¿Qué pidió el profe?</button>
+      <button type="button" id="perdido">Me perdí</button>
+      <button type="button" id="diapositiva">Explicar la diapositiva</button>
+    </div>
+    <form id="chat">
+      <input id="mensaje" aria-label="Pregunta sobre la clase" placeholder="Pregunta sobre la clase" autocomplete="off" maxlength="2000" required>
+      <button class="principal">Enviar</button>
+    </form>
+  </footer>
+</div>
+
+<template id="tarjeta">
+  <details class="tarjeta" open>
+    <summary></summary>
+    <img alt="Imagen que se envió a la IA" hidden>
+    <section class="decir" hidden><h3>Para decir</h3><p></p></section>
+    <section class="entender" hidden><h3>Para entender</h3><p></p></section>
+    <p class="nota"></p>
+    <div class="fila acciones" hidden>
+      <button type="button" data-cambio="Hazla más corta: una sola frase para decir y una para la explicación.">Más corta</button>
+      <button type="button" data-cambio="Hazla más fácil: palabras de todos los días, como para alguien que no sabe nada del tema.">Más fácil</button>
+      <button type="button" data-cambio="Cambia el ejemplo por otro distinto. Si no tenía ejemplo, agrega uno.">Otro ejemplo</button>
+      <button type="button">Copiar</button>
+    </div>
+  </details>
+</template>
+<script src="detector.js"></script>
+<script src="memoria.js"></script>
+<script src="redaccion.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

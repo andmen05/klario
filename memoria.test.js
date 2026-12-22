@@ -42,6 +42,8 @@ assert.deepEqual(relevantes(["Roma cayó en 476."], "fotosíntesis", 500), []);
 
 const DIA = 86_400_000;
 assert.deepEqual(vencidas(["linea:abc:1000-0", `linea:abc:${2 * DIA}-1`, "resumen:abc", "clave"], 8 * DIA), ["linea:abc:1000-0"]);
+const repasos = ["repaso:a-2026-01-01", "repaso:b-2026-01-01", "guardada:b-2026-01-01", "repaso:a-2026-01-09"];
+assert.deepEqual(vencidas(repasos, Date.parse("2026-01-10")), ["repaso:a-2026-01-01"]); // la clase guardada conserva su repaso
 
 const dichos = [0, 4, 9, 12, 30].map((m) => ({ hora: m * M }));
 assert.equal(porResumir(dichos, 0, 10 * M, 10 * M), null); // aún puede cambiar

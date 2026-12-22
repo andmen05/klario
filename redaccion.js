@@ -9,13 +9,15 @@ function partir(texto) {
   return { decir: decir.trim(), entender: resto.join(" ").trim() };
 }
 
-// Nota lista para pegar en Obsidian, con el nombre de archivo que le toca.
+// La clase como nota de Obsidian y como texto suelto, con el nombre de archivo que le toca.
 function armarNota({ clase, materia, texto }) {
   const [codigo, fecha] = [clase.slice(0, -11), clase.slice(-10)];
   const proyecto = materia || "Clase";
+  const cuerpo = `# ${proyecto}, clase del ${fecha}\n\n${texto}\n\nSala de Meet: ${codigo}\n`;
   return {
     archivo: `${fecha} - ${proyecto.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim() || "Clase"} - Resumen de clase`,
-    nota: `---\ntipo: recurso\nproyecto: ${JSON.stringify(proyecto)}\nfecha: ${fecha}\ntags: [clase]\n---\n\n# ${proyecto}, clase del ${fecha}\n\n${texto}\n\nSala de Meet: ${codigo}\n`,
+    nota: `---\ntipo: recurso\nproyecto: ${JSON.stringify(proyecto)}\nfecha: ${fecha}\ntags: [clase]\n---\n\n${cuerpo}`,
+    texto: cuerpo,
   };
 }
 

@@ -79,9 +79,14 @@ function trozosDe(lineas) {
 const hhmm = (hora) => new Date(hora).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", hour12: false });
 const escribir = (trozos) => trozos.map((t) => `[${hhmm(t.hora)}] ${t.quien}: ${t.texto}`).join("\n");
 
-// Claves "linea:<clase>:<hora>-<n>" que ya cumplieron los días guardados. Los resúmenes se conservan.
+// Claves que ya cumplieron los días guardados: "linea:<clase>:<hora>-<n>", y "repaso:<clase>" si la clase no se guardó.
+// Los resúmenes se conservan. La clase termina en su fecha, y cuenta desde el final de ese día.
 const vencidas = (claves, ahora) =>
-  claves.filter((c) => c.startsWith("linea:") && ahora - parseInt(c.split(":")[2]) > DIAS_GUARDADOS * 86_400_000);
+  claves.filter((c) => {
+    const [tipo, clase, hora] = c.split(":");
+    if (tipo === "linea") return ahora - parseInt(hora) > DIAS_GUARDADOS * 86_400_000;
+    return tipo === "repaso" && !claves.includes(`guardada:${clase}`) && ahora - Date.parse(clase.slice(-10)) > (DIAS_GUARDADOS + 1) * 86_400_000;
+  });
 
 // Siguiente tramo por resumir, o null si aún no se completa. El margen deja que Meet termine de corregirlo.
 function porResumir(trozos, hasta, cada, ahora) {

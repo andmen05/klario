@@ -35,7 +35,7 @@ E: por qué es la correcta, en una o dos frases
 Si no se habló de ningún tema, no escribas ninguna pregunta.`;
 
 // `apuntes` son los de las clases sin materia; `salas` dice de qué materia es cada código de Meet.
-let ajustes = { clave: "", nombre: "", apuntes: "", tono: "", cada: 10, modo: "todo", materias: {}, salas: {} };
+let ajustes = { clave: "", nombre: "", apuntes: "", tono: "", cada: 10, modo: "todo", destino: "copiar", materias: {}, salas: {} };
 let materia = ""; // la de la clase actual
 let editada = ""; // la que se ve en Ajustes
 let borradores = new Map(); // apuntes por materia, con lo que aún no se guarda
@@ -44,6 +44,7 @@ let pestana; // la de Meet que tiene video
 let clase = "";
 let lineas = new Map();
 let resumen = { hasta: 0, partes: [] };
+let repaso = { preguntas: [], quiz: [] }; // respuestas y quiz de la clase, para guardarlos con ella
 let carga; // termina cuando ya se leyó lo guardado de la clase
 let fallos = 0;
 let reintento = 0;
@@ -55,19 +56,20 @@ function mostrarEstado(texto) {
 
 const leidos = chrome.storage.local.get(ajustes).then((guardado) => {
   ajustes = guardado;
-  mostrarMaterias();
   $("clave").value = ajustes.clave;
-  $("nombre").value = ajustes.nombre;
-  $("tono").value = ajustes.tono;
-  $("cada").value = ajustes.cada;
-  $("modo").value = ajustes.modo;
+  llenarAjustes();
   ver("ahora");
 });
+
+function llenarAjustes() {
+  mostrarMaterias();
+  for (const id of ["nombre", "tono", "cada", "modo", "destino"]) $(id).value = ajustes[id];
+}
 
 // Una sola vista a la vez. Sin clave no hay nada que mostrar: en su lugar sale la bienvenida.
 function ver(vista) {
   if (vista === "ahora" && !ajustes.clave) vista = "bienvenida";
-  for (const id of ["bienvenida", "ajustes", "ahora"]) $(id).hidden = id !== vista;
+  for (const id of ["bienvenida", "ajustes", "ahora", "guardada"]) $(id).hidden = id !== vista;
   $("barra").hidden = vista === "bienvenida";
   $("abrir-ajustes").hidden = vista !== "ahora";
 }
@@ -118,6 +120,7 @@ $("materia").addEventListener("change", () => {
 $("formulario").addEventListener("submit", async (e) => {
   e.preventDefault();
   borradores.set(editada, $("apuntes").value);
+  const cambio = materia !== editada;
   materia = editada;
   const salas = { ...ajustes.salas };
   if (clase && materia) salas[salaDe(clase)] = materia;
@@ -138,6 +141,7 @@ $("formulario").addEventListener("submit", async (e) => {
   fallos = reintento = 0;
   mostrarMaterias();
   await chrome.storage.local.set(ajustes);
+  if (cambio) await cambiarMateria(`guardada:${clase}`, materia);
   ver("ahora");
   if (ajustes.clave) $("mensaje").focus();
 });
@@ -174,9 +178,10 @@ async function cargarClase(nueva) {
   clase = nueva;
   lineas = new Map();
   resumen = { hasta: 0, partes: [] };
+  repaso = { preguntas: [], quiz: [] };
   conversacion.length = 0;
   mostrarResumenes();
-  $("nota-final").hidden = $("quiz").hidden = true;
+  $("quiz").hidden = true;
   $("avance").textContent = "";
   await leidos;
   if (clase !== nueva) return;
@@ -190,6 +195,7 @@ async function cargarClase(nueva) {
   for (const [llave, linea] of Object.entries(guardado))
     if (llave.startsWith(`linea:${clase}:`) && !lineas.has(linea.id)) lineas.set(linea.id, linea);
   resumen = guardado[`resumen:${clase}`] ?? resumen;
+  repaso = guardado[`repaso:${clase}`] ?? repaso;
   mostrarResumenes();
 }
 
@@ -249,6 +255,7 @@ setInterval(contar, 1000);
 mostrarAvisos();
 chrome.storage.onChanged.addListener((cambios) => {
   if (Object.keys(cambios).some((llave) => llave === "temporizador" || llave.startsWith("pendiente:"))) mostrarAvisos();
+  if (Object.keys(cambios).some((llave) => llave.startsWith("guardada:"))) mostrarClases();
 });
 $("tiempo").querySelector("button").addEventListener("click", () => chrome.storage.local.remove("temporizador"));
 $("llamado").querySelector("button").addEventListener("click", () => ($("llamado").hidden = true));
@@ -373,6 +380,7 @@ async function generar(tarjeta, entrada, mensaje, propia, conImagen = false) {
       foto.hidden = false;
     }
     await carga;
+    const actual = clase;
     let texto = "";
     for await (const trozo of pedirRespuesta(...prepararPregunta(mensaje, propia), false, imagen)) {
       texto += trozo;
@@ -385,10 +393,14 @@ async function generar(tarjeta, entrada, mensaje, propia, conImagen = false) {
     if (texto === OMITIR && !propia) return tarjeta.remove();
     const { decir, entender } = partir(texto);
     if (texto === OMITIR || !(decir || entender)) throw new Error("No hubo respuesta. Intenta con otra pregunta.");
-    if (!entrada.respuesta) conversacion.push(entrada);
+    if (!entrada.respuesta) {
+      conversacion.push(entrada);
+      if (clase && clase === actual) repaso.preguntas.push(entrada);
+    }
     if (conversacion.length > 6) conversacion.shift();
     entrada.respuesta = texto;
     tarjeta.querySelector(".acciones").hidden = false;
+    if (repaso.preguntas.includes(entrada)) await guardarRepaso();
   } catch (error) {
     mostrar(tarjeta, entrada.respuesta);
     nota.textContent = explicar(error);
@@ -411,8 +423,8 @@ async function estudiar(instrucciones, espera, pintar) {
     for await (const trozo of pedirRespuesta(instrucciones + deMateria(), `${escribirResumenes()}\n\n<subtitulos>\n${escribir(trozosDe(lineas.values()))}\n</subtitulos>`, true)) texto += trozo;
     if (clase !== actual) return;
     if (!texto.trim()) throw new Error("La API no respondió.");
-    pintar(texto.trim());
-    $("avance").textContent = "Listo.";
+    const aviso = await pintar(texto.trim());
+    if (clase === actual) $("avance").textContent = aviso;
   } catch (error) {
     if (clase === actual) $("avance").textContent = explicar(error);
   } finally {
@@ -420,21 +432,25 @@ async function estudiar(instrucciones, espera, pintar) {
   }
 }
 
-$("resumen-final").addEventListener("click", () =>
-  estudiar(CERRAR, "Escribiendo el resumen final…", (texto) => {
-    const { archivo, nota } = armarNota({ clase, materia, texto });
-    $("nota-final").querySelector("span").textContent = archivo;
-    $("nota-final").querySelector("pre").textContent = nota;
-    $("nota-final").hidden = false;
+// shortcut: con dos paneles abiertos en la misma clase gana el último que escribe; unir los dos si eso llega a pasar.
+const guardarRepaso = () => chrome.storage.local.set({ [`repaso:${clase}`]: repaso });
+
+$("guardar-clase").addEventListener("click", () =>
+  estudiar(CERRAR, "Escribiendo el resumen de la clase…", async (texto) => {
+    await chrome.storage.local.set({ [`guardada:${clase}`]: { materia, texto } });
+    $("clases").open = true;
+    return "Clase guardada. Está abajo, en «Clases guardadas».";
   }),
 );
-$("nota-final").querySelector("button").addEventListener("click", ({ target }) => copiar(target, $("nota-final").querySelector("pre").textContent));
 
 $("hacer-quiz").addEventListener("click", () =>
-  estudiar(QUIZ, "Preparando el quiz…", (texto) => {
+  estudiar(QUIZ, "Preparando el quiz…", async (texto) => {
     const preguntas = leerQuiz(texto);
     if (!preguntas.length) throw new Error("No salió ninguna pregunta. Puede que aún no se haya hablado de un tema.");
     mostrarQuiz(preguntas);
+    repaso.quiz = preguntas;
+    await guardarRepaso();
+    return "Quiz listo.";
   }),
 );
 
@@ -572,3 +588,146 @@ async function* pedirRespuesta(sistema, mensaje, largo = false, imagen = "") {
     }
   }
 }
+
+let abierta; // la clase guardada que se está viendo: { clase, archivo, nota, texto }
+
+async function mostrarClases() {
+  const grupos = porMateria(await chrome.storage.local.get(null));
+  $("clases").hidden = !grupos.length;
+  $("clases").firstElementChild.textContent = `Clases guardadas (${grupos.reduce((n, g) => n + g.clases.length, 0)})`;
+  $("grupos").replaceChildren(
+    ...grupos.flatMap(({ materia, clases }) => {
+      const [titulo, lista] = ["h2", "ul"].map((e) => document.createElement(e));
+      titulo.textContent = materia;
+      lista.append(
+        ...clases.map(({ clase, fecha }) => {
+          const [li, boton, sala] = ["li", "button", "span"].map((e) => document.createElement(e));
+          boton.type = "button";
+          boton.dataset.clase = clase;
+          sala.className = "nota";
+          sala.textContent = salaDe(clase); // distingue dos clases del mismo día
+          boton.append(fechaLarga(fecha), " ", sala);
+          boton.addEventListener("click", () => abrirClase(clase));
+          li.append(boton);
+          return li;
+        }),
+      );
+      return [titulo, lista];
+    }),
+  );
+}
+mostrarClases();
+
+const fechaLarga = (fecha) => new Date(`${fecha}T00:00`).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
+
+async function abrirClase(clase) {
+  desarmarBorrar(); // si no, la confirmación de una clase borraría otra
+  const { [`guardada:${clase}`]: guardada, [`repaso:${clase}`]: extra } = await chrome.storage.local.get([`guardada:${clase}`, `repaso:${clase}`]);
+  if (!guardada) return mostrarClases(); // se borró desde otro panel
+  const texto = textoDeClase({ ...extra, texto: guardada.texto });
+  abierta = { clase, ...armarNota({ clase, materia: guardada.materia, texto }) };
+  $("titulo-guardada").textContent = guardada.materia || "Sin materia";
+  $("fecha-guardada").textContent = fechaLarga(clase.slice(-10));
+  $("texto-guardada").textContent = texto;
+  $("envio").textContent = "";
+  ver("guardada");
+  $("guardada").scrollTop = 0;
+  $("titulo-guardada").focus();
+}
+
+$("volver-clases").addEventListener("click", () => {
+  ver("ahora");
+  ($("grupos").querySelector(`[data-clase="${CSS.escape(abierta.clase)}"]`) ?? $("clases").firstElementChild).focus();
+});
+
+async function cambiarMateria(llave, materia) {
+  const { [llave]: guardada } = await chrome.storage.local.get(llave);
+  if (guardada) await chrome.storage.local.set({ [llave]: { ...guardada, materia } });
+}
+
+function descargar(nombre, contenido, tipo) {
+  const enlace = document.createElement("a");
+  enlace.href = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  enlace.download = nombre;
+  enlace.click();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 10_000);
+}
+
+const alPortapapeles = (texto) =>
+  navigator.clipboard.writeText(texto).catch(() => {
+    throw new Error("No se pudo copiar. Haz clic en el panel e inténtalo de nuevo.");
+  });
+
+const ENVIOS = {
+  async copiar({ texto }) {
+    await alPortapapeles(texto);
+    return "Copiada. Pégala donde quieras.";
+  },
+  descargar({ archivo, texto }) {
+    descargar(`${archivo}.txt`, texto, "text/plain");
+    return "Descargada como archivo de texto.";
+  },
+  async obsidian({ archivo, nota }) {
+    await alPortapapeles(nota);
+    await chrome.tabs.create({ url: enlaceObsidian(archivo) }).catch(() => {}); // la nota ya está copiada: el aviso dice qué hacer
+    return `Se envió a Obsidian. Si no se abre, la nota está copiada: pégala en una nueva llamada «${archivo}».`;
+  },
+};
+
+$("enviar-clase").addEventListener("click", async () => {
+  const destino = $("destino").value;
+  try {
+    $("envio").textContent = await ENVIOS[destino](abierta);
+    ajustes.destino = destino;
+    await chrome.storage.local.set({ destino });
+  } catch (error) {
+    $("envio").textContent = explicar(error);
+  }
+});
+
+// Borrar pide un segundo clic; al salir del botón se cancela.
+$("borrar-clase").addEventListener("click", async ({ target, detail }) => {
+  if (detail > 1) return; // un doble clic no confirma
+  if (!target.dataset.seguro) {
+    target.dataset.seguro = "si";
+    target.textContent = "Sí, borrar para siempre";
+    return;
+  }
+  const borrada = abierta.clase;
+  const llaves = [`guardada:${borrada}`, `repaso:${borrada}`];
+  if (borrada === clase) repaso = { preguntas: [], quiz: [] };
+  else llaves.push(`resumen:${borrada}`); // el de la clase en curso todavía se usa
+  await chrome.storage.local.remove(llaves);
+  await mostrarClases();
+  ver("ahora");
+  ($("clases").hidden ? $("mensaje") : $("clases").firstElementChild).focus();
+});
+function desarmarBorrar() {
+  delete $("borrar-clase").dataset.seguro;
+  $("borrar-clase").textContent = "Borrar";
+}
+$("borrar-clase").addEventListener("blur", desarmarBorrar);
+
+$("hacer-copia").addEventListener("click", async () => {
+  descargar(`Klario - copia ${new Date().toLocaleDateString("sv")}.json`, hacerCopia(await chrome.storage.local.get(null)), "application/json");
+  $("aviso-copia").textContent = "Copia descargada. Guárdala en un lugar privado: tiene tus clases y apuntes.";
+});
+
+$("restaurar-copia").addEventListener("click", () => $("archivo-copia").click());
+$("archivo-copia").addEventListener("change", async ({ target }) => {
+  const [archivo] = target.files;
+  target.value = ""; // para poder elegir otra vez el mismo archivo
+  if (!archivo) return;
+  try {
+    const datos = leerCopia(await archivo.text());
+    for (const k of ["materias", "salas"]) if (datos[k]) datos[k] = { ...ajustes[k], ...datos[k] };
+    await chrome.storage.local.set(datos);
+    ajustes = await chrome.storage.local.get(ajustes);
+    if (clase) materia = ajustes.salas[salaDe(clase)] ?? "";
+    llenarAjustes();
+    if (datos[`repaso:${clase}`] || datos[`resumen:${clase}`]) carga = cargarClase(clase);
+    $("aviso-copia").textContent = ajustes.clave ? "Copia restaurada." : "Copia restaurada. Falta tu clave de API: escríbela arriba y pulsa Guardar.";
+  } catch (error) {
+    $("aviso-copia").textContent = `No se restauró nada. ${explicar(error)}`;
+  }
+});

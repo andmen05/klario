@@ -27,7 +27,7 @@
   button.principal { background: var(--acento); border-color: var(--acento); color: var(--fondo); font-weight: 600; }
   button.principal:hover { background: color-mix(in srgb, var(--acento) 88%, var(--texto)); }
   :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
-  #titulo-ajustes:focus { outline: none; }
+  #titulo-ajustes:focus, #titulo-guardada:focus { outline: none; }
   summary { padding: 8px 0; cursor: pointer; }
   summary::marker { color: var(--acento); }
   .fila { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -47,12 +47,13 @@
   #bienvenida h1 { margin: 20px 0 24px; }
   #bienvenida button { width: 100%; min-height: 44px; }
 
-  #ajustes { flex: 1; min-height: 0; padding: 16px 16px 24px; overflow: auto; }
+  #ajustes, #guardada { flex: 1; min-height: 0; padding: 16px 16px 24px; overflow: auto; }
   #guia ol { margin: 0 0 8px; padding-left: 20px; }
   #guia li { margin-bottom: 8px; padding-left: 4px; }
   #guia li::marker { color: var(--acento); font-weight: 600; }
-  #opcionales > details, #privacidad { margin-top: 12px; border-top: 1px solid var(--borde); }
-  #privacidad { margin-bottom: 12px; }
+  #opcionales > details, #privacidad, #copia { margin-top: 12px; border-top: 1px solid var(--borde); }
+  #copia { margin-bottom: 12px; }
+  #copia .fila { margin: 8px 0; }
   #formulario .fila .principal { flex: 1; }
 
   #ahora { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -82,13 +83,20 @@
   #plegados:not(:has(> details:not([hidden]))) { display: none; }
   #plegados > details { border-top: 1px solid var(--borde); }
   #plegados > details[open] { padding-bottom: 16px; }
-  #lista { margin: 0; padding: 0; list-style: none; }
+  #lista, #grupos ul { margin: 0; padding: 0; list-style: none; }
   #lista li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; overflow-wrap: anywhere; }
   #lista span { flex: 1; min-width: 0; }
   #partes p { margin-top: 8px; }
 
   #cierre > p, #cierre > section { margin-top: 12px; overflow-wrap: anywhere; }
-  #cierre pre { max-height: 320px; margin: 8px 0; padding: 10px 12px; overflow: auto; background: var(--tinte); border-radius: 8px; font: inherit; white-space: pre-wrap; }
+  #grupos h2 { margin: 12px 0 0; overflow-wrap: anywhere; }
+  #grupos button { width: 100%; margin-top: 6px; color: var(--texto); text-align: left; }
+  #guardada h1 { overflow-wrap: anywhere; }
+  #guardada label { margin-top: 16px; }
+  #envios { display: flex; gap: 8px; }
+  #envios select { flex: 1; min-width: 0; }
+  #envio { margin-top: 8px; overflow-wrap: anywhere; }
+  #texto-guardada { margin: 16px 0; padding: 16px 0; border: solid var(--borde); border-width: 1px 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
   fieldset { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
   legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
   fieldset button { display: block; width: 100%; margin-bottom: 6px; color: var(--texto); text-align: left; }
@@ -162,7 +170,18 @@
     </div>
     <details id="privacidad">
       <summary>Qué se guarda y qué se envía a la IA</summary>
-      <p class="nota">Lo que se dice en clase se guarda en este computador y se borra a los 7 días; los resúmenes se conservan, y los pendientes también hasta que los marques como listos. Para responder y resumir, se envía una parte a la IA que elegiste, y también tus mensajes de ejemplo, el nombre de la materia y sus apuntes. El resumen final y el quiz envían la clase completa. «Explicar la diapositiva» envía una foto del video más grande de Meet, solo cuando lo pulsas: si nadie está presentando, puede ser la cámara de alguien.</p>
+      <p class="nota">Lo que se dice en clase se guarda en este computador y se borra a los 7 días; las respuestas y el quiz también, salvo que guardes la clase. Las clases guardadas se conservan hasta que las borres; los resúmenes automáticos se conservan, y los pendientes también hasta que los marques como listos. Para responder y resumir, se envía una parte a la IA que elegiste, y también tus mensajes de ejemplo, el nombre de la materia y sus apuntes. «Guardar clase» y el quiz envían la clase completa. «Explicar la diapositiva» envía una foto del video más grande de Meet, solo cuando lo pulsas: si nadie está presentando, puede ser la cámara de alguien.</p>
+    </details>
+    <details id="copia">
+      <summary>Copia de seguridad</summary>
+      <p class="nota">Guarda en un archivo tus clases, resúmenes, pendientes, apuntes y ajustes. No incluye la clave de API ni lo que se dijo palabra por palabra.</p>
+      <p class="nota">Al restaurar, lo que esté en los dos lados queda como en la copia; lo demás no se toca.</p>
+      <div class="fila">
+        <button type="button" id="hacer-copia">Descargar copia</button>
+        <button type="button" id="restaurar-copia">Restaurar una copia</button>
+      </div>
+      <input type="file" id="archivo-copia" accept=".json,application/json" aria-label="Archivo de la copia" hidden>
+      <p id="aviso-copia" class="nota" role="status"></p>
     </details>
     <div class="fila">
       <button class="principal">Guardar</button>
@@ -186,20 +205,19 @@
       <details id="cierre" hidden>
         <summary>Repasar la clase</summary>
   <div class="fila">
-    <button type="button" id="resumen-final">Resumen final</button>
+    <button type="button" id="guardar-clase" class="principal">Guardar clase</button>
     <button type="button" id="hacer-quiz">Quiz de repaso</button>
   </div>
   <p id="avance" class="nota" role="status"></p>
-  <section id="nota-final" aria-label="Resumen final" hidden>
-    <p class="nota">Cópialo y pégalo en una nota nueva de Obsidian llamada «<span></span>».</p>
-    <pre tabindex="0" role="region" aria-label="Texto de la nota"></pre>
-    <button type="button">Copiar</button>
-  </section>
   <section id="quiz" aria-label="Quiz de repaso" hidden></section>
   <section id="resumenes" hidden>
     <h2>Resúmenes de la clase</h2>
     <div id="partes"></div>
   </section>
+      </details>
+      <details id="clases" hidden>
+        <summary>Clases guardadas</summary>
+        <div id="grupos"></div>
       </details>
     </div>
   </main>
@@ -215,6 +233,26 @@
     </form>
   </footer>
 </div>
+
+<main id="guardada" hidden>
+  <h1 id="titulo-guardada" tabindex="-1"></h1>
+  <p id="fecha-guardada" class="nota"></p>
+  <label for="destino">Enviar a</label>
+  <div id="envios">
+    <select id="destino">
+      <option value="copiar">Copiar el texto</option>
+      <option value="descargar">Descargar como texto</option>
+      <option value="obsidian">Obsidian</option>
+    </select>
+    <button type="button" id="enviar-clase" class="principal">Enviar</button>
+  </div>
+  <p id="envio" class="nota" role="status"></p>
+  <pre id="texto-guardada"></pre>
+  <div class="fila">
+    <button type="button" id="volver-clases">Volver</button>
+    <button type="button" id="borrar-clase">Borrar</button>
+  </div>
+</main>
 
 <template id="tarjeta">
   <details class="tarjeta" open>
@@ -234,6 +272,7 @@
 <script src="detector.js"></script>
 <script src="memoria.js"></script>
 <script src="redaccion.js"></script>
+<script src="clases.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

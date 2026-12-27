@@ -109,6 +109,15 @@ function trocear(texto) {
 // Raíz aproximada para que "objetivos" encuentre "objetivo".
 const raices = (texto) => new Set(texto.split(/\s+/).map(limpiar).filter((p) => p.length > 3).map((p) => p.slice(0, 6)));
 
+// "No olviden el dibujo para el viernes" repite un pendiente si todo lo que nombra ya está en él. Con algo nuevo, se guarda aparte.
+const RECORDAR = /(?<!\p{L})(?:no\s+(?:se\s+(?:les\s+)?)?olvid\p{L}+|recuerden|acuérdense)\s+(.+)/iu;
+function yaPedido(texto, anterior) {
+  const recordado = RECORDAR.exec(texto)?.[1];
+  const nombradas = [...raices(recordado ?? "")];
+  const pedidas = raices(anterior);
+  return nombradas.length > 1 && nombradas.every((r) => pedidas.has(r));
+}
+
 // Elige los textos que comparten más palabras poco comunes con la consulta, en su orden original.
 // shortcut: compara palabras, no significados; pasar a embeddings si no encuentra sinónimos.
 function relevantes(textos, consulta, maximo) {
@@ -127,4 +136,4 @@ function relevantes(textos, consulta, maximo) {
     .map((t) => t.texto);
 }
 
-if (typeof module !== "undefined") module.exports = { unir, crearRegistro, trozosDe, vencidas, porResumir, trocear, relevantes };
+if (typeof module !== "undefined") module.exports = { unir, crearRegistro, trozosDe, vencidas, porResumir, trocear, relevantes, yaPedido };

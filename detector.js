@@ -11,18 +11,62 @@ const FIN_DE_CLASE =
   /\s+(?:minut\p{L}+|hora)\s+para\s+(?:terminar|acabar|finalizar|cerrar|concluir)\s+(?:con\s+)?(?:(?:la|esta|nuestra)\s+)?(?:clase|sesión|reunión)(?!\p{L})/giu;
 const sinFinDeClase = (frase) => frase.replace(FIN_DE_CLASE, "");
 
-const frasesDe = (texto) => texto.replace(/\s+/g, " ").trim().split(/(?<=[.?!…])\s+/);
+// Meet muchas veces no cierra una frase, pero empieza la siguiente con mayúscula: "…cuando el sol calienta Alguien me puede decir…".
+const CORTE =
+  /(?<=[.?!…])\s+|(?<=[\p{L}\d])\s+(?=¿?(?:Qué|Cuál(?:es)?|Cómo|Cuándo|Dónde|Quién(?:es)?|Cuánt[oa]s?|Por\s+qué|Alguien|Entonces|Bueno|Bien|Listo|A\s+ver|Ahora|Muchach[oa]s|Jóvenes|Chic[oa]s|Para)(?!\p{L}))/u;
+const frasesDe = (texto) => texto.replace(/\s+/g, " ").trim().split(CORTE);
+
+// Lo que sigue al nombre cuando le preguntan a alguien. Meet a veces quita la tilde: "Tomás que pasa con…".
+const TRAS_NOMBRE =
+  /^(?:(?:y|a\s+ver|entonces|por\s+favor|tú|usted),?\s+)*(?:(?:para\s+|por\s+)?que(?!\s+(?:les?|te|nos|l[oa]s?|el|se)(?!\p{L}))|cual|quien|dime|dinos|dígame|díganos|explíca(?:me|nos)|explica|cuénta(?:me|nos)|responde|contesta|(?:me|nos)\s+puedes?|puedes?|podrías?|sabes?)\s+\p{L}/iu;
+// Letra por letra, para que las posiciones sean las del texto original.
+const sinTildes = (texto) => texto.split("").map((c) => c.normalize("NFD")[0]).join("").toLowerCase();
+
+// Posición del nombre si justo después viene una pregunta, o -1. Salta los apellidos: "Tomás Alejandro qué pasa…".
+function nombreQuePregunta(frase, nombres) {
+  const plana = sinTildes(frase);
+  const inicios = nombres.split(",").map((n) => sinTildes(n.trim())).filter(Boolean).flatMap((nombre) => {
+    const lugares = [];
+    for (let i = plana.indexOf(nombre); i >= 0; i = plana.indexOf(nombre, i + 1)) {
+      const fin = i + nombre.length;
+      if (/\p{L}/u.test(`${frase[i - 1] ?? ""}${frase[fin] ?? ""}`)) continue; // parte de otra palabra
+      let resto = frase.slice(fin).replace(/^[\s,¿]+/, "");
+      for (let apellidos = 0; apellidos < 3 && !esInicio(resto) && /^\p{Lu}\p{L}+[\s,]/u.test(resto); apellidos++) resto = resto.replace(/^\p{L}+[\s,¿]+/u, "");
+      if (esInicio(resto)) lugares.push(i);
+    }
+    return lugares;
+  });
+  return inicios.length ? Math.min(...inicios) : -1;
+}
+const esInicio = (resto) => INICIO_PREGUNTA.test(resto) || TRAS_NOMBRE.test(resto);
+
+// Como frasesDe, pero una pregunta con el nombre del estudiante empieza en su nombre.
+const frasesConNombre = (texto, nombres) =>
+  frasesDe(texto).flatMap((frase) => {
+    const i = nombreQuePregunta(frase, nombres);
+    return i > 0 ? [frase.slice(0, i).trim(), frase.slice(i)] : [frase];
+  });
+
+// Frases para saber si el grupo sigue ahí, no preguntas de la clase. Se comparan sin tildes ni signos.
+const MULETILLA =
+  /^(?:(?:listo|bueno|bien|entonces|y|pero|a ver|hasta ahi|hasta aqui|muchach[oa]s|chic[oa]s|jovenes) )*(?:(?:si |ya )?(?:todos )?me (?:escuchan|oyen|ven|entienden|copian|explico|hago entender)(?: .*)?|alguien me (?:escucha|oye|ve|copia)(?: .*)?|(?:alguien )?(?:tiene|tienen|hay|quedan?)(?: alguna?s?)? (?:dudas?|preguntas?)(?: .*)?|algunas? (?:dudas?|preguntas?)(?: .*)?|como (?:van|vamos|estan)(?: .*)?|(?:si |ya )?se (?:entiende|entendio|escucha|oye|ve|alcanza a ver)(?: (?:bien|ya|todo|algo|ahi|hasta ahi|hasta aqui|la idea|(?:la|mi) pantalla|mas|o|no|todavia|si|verdad|cierto))*)$/;
+const esMuletilla = (frase) => MULETILLA.test(normalizar(sinTildes(frase)));
+
+// Una pregunta con "qué", "cómo", "alguien me puede decir"… siempre se contesta: la IA no puede descartarla.
+const esPreguntaClara = (texto) => INICIO_PREGUNTA.test(texto) || INICIO_PREGUNTA.test(texto.slice(texto.lastIndexOf("¿") + 1));
 
 // Devuelve [{ texto, espera }]: espera = ms que debe seguir igual en pantalla antes de responder.
-function detectarPreguntas(texto) {
-  return frasesDe(texto)
+function detectarPreguntas(texto, nombres = "") {
+  return frasesConNombre(texto, nombres)
     .flatMap((frase) => {
       if (frase.split(" ").length < 3) return [];
+      if (esMuletilla(frase)) return [];
       if (frase.endsWith("?")) return [{ texto: frase, espera: 700 }];
       if (frase.includes("¿")) return [{ texto: frase, espera: 1800 }];
-      if (frase.split(" ").length >= 4 && !frase.endsWith("!") && INICIO_PREGUNTA.test(frase))
+      if (frase.split(" ").length >= 4 && !frase.endsWith("!") && (INICIO_PREGUNTA.test(frase) || nombreQuePregunta(frase, nombres) === 0))
         return [{ texto: frase, espera: 1800 }];
-      if (ACTIVIDAD.test(sinFinDeClase(frase))) return [{ texto: frase, espera: 3000 }];
+      // Una tarea para otro día va a Pendientes: no hay que responderla ahora.
+      if (ACTIVIDAD.test(sinFinDeClase(frase)) && !PENDIENTE.test(frase)) return [{ texto: frase, espera: 3000 }];
       return [];
     });
 }
@@ -86,7 +130,36 @@ function crearVigia() {
   };
 }
 
+// Dice si una pregunta es para el estudiante: su nombre está en ella, justo antes ("A ver, Ana. ¿Qué es…?") o justo después.
+// Si la frase de al lado es otra pregunta, el nombre es de esa.
+function vaDirigida(texto, pregunta, nombres) {
+  const frases = frasesConNombre(texto, nombres);
+  const i = frases.lastIndexOf(pregunta);
+  if (i < 0) return false;
+  const [antes, despues] = [frases[i - 1] ?? "", frases[i + 1] ?? ""].map((f) => (detectarPreguntas(f, nombres).length ? "" : f));
+  return contarNombre([antes.slice(-80), pregunta, despues.slice(0, 80)].join(" "), nombres) > 0;
+}
+
 const normalizar = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// Meet corrige lo ya escrito: "estaciones en el año" pasa a "estaciones del año". Es la misma pregunta si solo cambian
+// artículos o preposiciones, o una letra de una palabra larga. "¿Qué es el sol?" y "¿Qué es el mar?" son distintas.
+const VACIAS = new Set("a al de del el en la las lo los un una y".split(" "));
+const palabrasDe = (texto) => normalizar(sinTildes(texto)).split(" ").filter((p) => !VACIAS.has(p));
+function casiIguales(a, b) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (a[i] === b[i]) i++;
+  const [ra, rb] = [a.slice(i), b.slice(i)];
+  return ra.slice(1) === rb.slice(1) || ra.slice(1) === rb || ra === rb.slice(1);
+}
+function mismaPregunta(una, otra) {
+  const [a, b] = [palabrasDe(una), palabrasDe(otra)];
+  return a.length > 0 && a.length === b.length && a.every((p, i) => casiIguales(p, b[i])) && a.filter((p, i) => p !== b[i]).length <= 1;
+}
+// También si una es el comienzo de la otra: el profe hizo una pausa y siguió.
+const sigueLaPregunta = (una, otra) => mismaPregunta(una, otra) || normalizar(otra).startsWith(normalizar(una));
 
 // Recibe lo visible en cada lectura y devuelve solo las preguntas nuevas y ya estables.
 function crearSeguimiento() {
@@ -114,4 +187,4 @@ function crearSeguimiento() {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { detectarPreguntas, crearSeguimiento, minutosDe, detectarTiempos, detectarPendientes, crearVigia };
+if (typeof module !== "undefined") module.exports = { detectarPreguntas, crearSeguimiento, minutosDe, detectarTiempos, detectarPendientes, crearVigia, vaDirigida, esPreguntaClara, mismaPregunta, sigueLaPregunta };

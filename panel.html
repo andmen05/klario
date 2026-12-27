@@ -19,6 +19,8 @@
   label { display: block; margin: 16px 0 4px; }
   input, textarea, select, button { min-height: 36px; padding: 6px 10px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--control); border-radius: 8px; caret-color: var(--acento); }
   input, textarea, select { width: 100%; }
+  input[type="checkbox"] { width: 18px; min-height: 18px; margin: 0; }
+  .opcion { display: flex; align-items: center; gap: 8px; }
   input::placeholder { color: var(--suave); opacity: 1; }
   select option { background: var(--fondo); }
   textarea { min-height: 120px; resize: vertical; }
@@ -40,6 +42,13 @@
   svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   .alerta { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; background: var(--tinte); border-bottom: 1px solid var(--borde); overflow-wrap: anywhere; }
   .alerta p { flex: 1; min-width: 0; max-height: 6em; overflow: auto; }
+  .alerta.fuerte { background: var(--acento); flex-wrap: wrap; color: var(--fondo); border: 0; animation: latir .5s ease-in-out 4 alternate; }
+  .alerta.fuerte:has(#ver-respuesta:not([hidden])) p { flex-basis: 100%; }
+  .alerta.fuerte strong { font-size: 17px; }
+  .alerta.fuerte button { color: inherit; border-color: currentColor; }
+  .alerta.fuerte button:hover { background: color-mix(in srgb, var(--fondo) 18%, transparent); }
+  @keyframes latir { to { background: color-mix(in srgb, var(--acento) 65%, var(--texto)); } }
+  @media (prefers-reduced-motion: reduce) { .alerta.fuerte { animation: none; } }
   #cuenta { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
   #bienvenida { margin: auto 0; padding: 24px; overflow: auto; }
@@ -55,14 +64,23 @@
   #copia { margin-bottom: 12px; }
   #copia .fila { margin: 8px 0; }
   #formulario .fila .principal { flex: 1; }
+  #uso { margin: 12px 0; }
 
-  #ahora { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #ahora, #envivo, #chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #pestanas { display: flex; border-bottom: 1px solid var(--borde); }
+  #pestanas button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--suave); }
+  #pestanas button[aria-current="page"] { border-bottom-color: var(--acento); color: var(--acento); font-weight: 600; }
+  #pestanas button:focus-visible { outline-offset: -2px; }
+  #nuevas { padding: 0 8px; border-radius: 10px; background: var(--acento); color: var(--fondo); font-size: 12px; font-weight: 600; }
   #vista { flex: 1; min-height: 0; padding: 16px 16px 24px; overflow: auto; }
-  #pie { padding: 10px 16px 16px; border-top: 1px solid var(--borde); }
-  #pie .fila { gap: 6px; margin-bottom: 10px; }
-  #pie .fila button, .acciones button { min-height: 32px; padding: 4px 9px; font-size: 13px; }
-  #chat { display: flex; gap: 8px; }
-  #chat input { flex: 1; min-width: 0; min-height: 40px; }
+  footer { padding: 10px 16px 16px; border-top: 1px solid var(--borde); }
+  #envivo footer { display: flex; gap: 8px; }
+  #envivo footer button { min-height: 40px; }
+  #preguntar { flex: 1; }
+  #chat footer .fila { gap: 6px; margin-bottom: 10px; }
+  #chat footer .fila button, .acciones button { min-height: 32px; padding: 4px 9px; font-size: 13px; }
+  #escribir { display: flex; gap: 8px; }
+  #escribir input { flex: 1; min-width: 0; min-height: 40px; }
 
   #vacio { padding: 32px 0; color: var(--suave); font-size: 18px; line-height: 1.4; text-wrap: balance; }
   #respuestas:has(.tarjeta) #vacio, #antes:not(:has(~ .tarjeta)) { display: none; }
@@ -71,13 +89,25 @@
   #antes ~ .tarjeta { border-top: 1px solid var(--borde); }
   .tarjeta:first-child > summary { padding-top: 0; color: var(--suave); }
   .tarjeta[open] { padding-bottom: 12px; }
+  .quien { color: var(--acento); font-size: 13px; font-weight: 600; }
+  .dicho { display: block; }
   .tarjeta img { display: block; max-width: 100%; max-height: 200px; margin-bottom: 12px; border: 1px solid var(--borde); border-radius: 8px; }
   .tarjeta section p { white-space: pre-wrap; }
   .decir h3 { color: var(--acento); }
   .tarjeta:first-child .decir p { margin-top: 2px; font-size: 21px; line-height: 1.38; font-weight: 500; text-wrap: pretty; }
   .entender { margin-top: 16px; }
+  .tarjeta:first-child .decir[hidden] + .entender p { margin-top: 2px; font-size: 18px; line-height: 1.4; font-weight: 500; }
   .acciones { margin-top: 16px; gap: 6px; }
   [aria-busy="true"] .acciones { opacity: .5; }
+
+  #conversacion { flex: 1; min-height: 0; padding: 12px 16px 16px; overflow: auto; }
+  .turno { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 12px; overflow-wrap: anywhere; }
+  .mia, .turno .entender { margin: 0; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; }
+  .mia { align-self: flex-end; max-width: 85%; background: var(--acento); color: var(--fondo); }
+  .turno .entender { max-width: 92%; background: var(--tinte); }
+  .turno img { max-width: 100%; max-height: 200px; border: 1px solid var(--borde); border-radius: 8px; }
+  .turno .nota:empty, .turno:not(:last-child) .acciones { display: none; }
+  .turno .acciones { margin-top: 0; }
 
   #plegados { margin-top: 28px; border-bottom: 1px solid var(--borde); }
   #plegados:not(:has(> details:not([hidden]))) { display: none; }
@@ -111,7 +141,7 @@
   <button type="button" id="abrir-ajustes" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
 </header>
 <div role="alert">
-  <div id="llamado" class="alerta" hidden><p></p><button type="button">Quitar</button></div>
+  <div id="llamado" class="alerta" hidden><p></p><button type="button" id="ver-respuesta" hidden>Ver qué decir</button><button type="button" id="quitar-llamado">Quitar</button></div>
 </div>
 <div id="tiempo" class="alerta" hidden>
   <p><span id="cuenta" role="timer"></span><br><span id="encargo" class="nota"></span></p>
@@ -149,7 +179,9 @@
         <summary>Más opciones</summary>
     <label for="nombre">Tu nombre y apodos, separados por comas (opcional)</label>
     <input id="nombre" autocomplete="off" maxlength="200" aria-describedby="ayuda-nombre">
-    <p id="ayuda-nombre" class="nota">Recibirás una notificación cuando los digan en clase.</p>
+    <p id="ayuda-nombre" class="nota">Recibirás una notificación cuando los digan en clase, y si te preguntan algo, una frase lista para decir.</p>
+    <label class="opcion"><input id="sonido" type="checkbox"> Sonar cuando me pregunten a mí</label>
+    <p><button type="button" id="probar-aviso">Probar el aviso</button></p>
     <label for="tono">Tu forma de escribir (opcional)</label>
     <textarea id="tono" maxlength="3000" aria-describedby="ayuda-tono"></textarea>
     <p id="ayuda-tono" class="nota">Pega 2 o 3 mensajes tuyos, sin datos privados, para que las respuestas suenen a ti.</p>
@@ -183,6 +215,7 @@
       <input type="file" id="archivo-copia" accept=".json,application/json" aria-label="Archivo de la copia" hidden>
       <p id="aviso-copia" class="nota" role="status"></p>
     </details>
+    <p id="uso" class="nota"></p>
     <div class="fila">
       <button class="principal">Guardar</button>
       <button type="button" id="volver">Volver</button>
@@ -191,9 +224,17 @@
 </main>
 
 <div id="ahora" hidden>
+  <nav id="pestanas" aria-label="Secciones">
+    <button type="button" id="ir-envivo" aria-current="page">En vivo <span id="nuevas" hidden></span></button>
+    <button type="button" id="ir-chat" aria-current="false">Chat</button>
+  </nav>
+  <div id="envivo">
+  <div role="status">
+    <div id="tarea" class="alerta" hidden><p><span class="quien">Nuevo pendiente</span><br><span id="texto-tarea"></span></p><button type="button" aria-label="Quitar el aviso">Quitar</button></div>
+  </div>
   <main id="vista">
     <div id="respuestas" aria-live="polite">
-      <p id="vacio">Aquí verás las respuestas, listas para decir en voz alta.</p>
+      <p id="vacio">Cuando el profe pregunte o pida algo, aquí verás qué dijo y cómo responder.</p>
       <h2 id="antes">Antes en esta clase</h2>
     </div>
     <p id="aviso" class="nota" role="status"></p>
@@ -221,17 +262,28 @@
       </details>
     </div>
   </main>
-  <footer id="pie">
+  <footer>
+    <button type="button" id="preguntar" class="principal">Pregúntale a Klario</button>
+    <button type="button" id="perdido-envivo">Me perdí</button>
+  </footer>
+  </div>
+  <div id="chat" hidden>
+  <main id="conversacion">
+    <p id="de-clase" class="nota">Este chat es solo de esta clase.</p>
+    <div id="charla" aria-live="polite"></div>
+  </main>
+  <footer>
     <div class="fila">
       <button type="button" id="pedido">¿Qué pidió el profe?</button>
       <button type="button" id="perdido">Me perdí</button>
       <button type="button" id="diapositiva">Explicar la diapositiva</button>
     </div>
-    <form id="chat">
+    <form id="escribir">
       <input id="mensaje" aria-label="Pregunta sobre la clase" placeholder="Pregunta sobre la clase" autocomplete="off" maxlength="2000" required>
       <button class="principal">Enviar</button>
     </form>
   </footer>
+  </div>
 </div>
 
 <main id="guardada" hidden>
@@ -256,12 +308,15 @@
 
 <template id="tarjeta">
   <details class="tarjeta" open>
-    <summary></summary>
-    <img alt="Imagen que se envió a la IA" hidden>
+    <summary><span class="quien"></span> <span class="dicho"></span></summary>
     <section class="decir" hidden><h3>Para decir</h3><p></p></section>
     <section class="entender" hidden><h3>Para entender</h3><p></p></section>
     <p class="nota"></p>
-    <div class="fila acciones" hidden>
+    <div class="fila acciones" data-con="entender" hidden>
+      <button type="button" data-accion="participar">Quiero participar</button>
+      <button type="button" data-accion="aclarar">No me quedó claro</button>
+    </div>
+    <div class="fila acciones" data-con="decir" hidden>
       <button type="button" data-cambio="Hazla más corta: una sola frase para decir y una para la explicación.">Más corta</button>
       <button type="button" data-cambio="Hazla más fácil: palabras de todos los días, como para alguien que no sabe nada del tema.">Más fácil</button>
       <button type="button" data-cambio="Cambia el ejemplo por otro distinto. Si no tenía ejemplo, agrega uno.">Otro ejemplo</button>
@@ -269,10 +324,23 @@
     </div>
   </details>
 </template>
+<template id="turno">
+  <div class="turno">
+    <p class="mia"></p>
+    <img alt="Imagen que se envió a la IA" hidden>
+    <section class="entender" hidden><p></p></section>
+    <p class="nota"></p>
+    <div class="fila acciones" hidden>
+      <button type="button" data-cambio="Hazla más fácil: palabras de todos los días, como para alguien que no sabe nada del tema.">Más fácil</button>
+      <button type="button">¿Cómo lo digo en clase?</button>
+    </div>
+  </div>
+</template>
 <script src="detector.js"></script>
 <script src="memoria.js"></script>
 <script src="redaccion.js"></script>
 <script src="clases.js"></script>
+<script src="sonido.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

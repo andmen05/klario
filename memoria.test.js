@@ -1,6 +1,6 @@
 // Ejecutar: node memoria.test.js
 const assert = require("node:assert");
-const { unir, crearRegistro, trozosDe, vencidas, porResumir, trocear, relevantes } = require("./memoria.js");
+const { unir, crearRegistro, trozosDe, vencidas, porResumir, trocear, relevantes, yaPedido } = require("./memoria.js");
 
 assert.equal(unir("hoy vamos a ver los", "Hoy vamos a ver los objetivos."), "Hoy vamos a ver los objetivos.");
 assert.equal(unir("hoy vamos a ver los objetivo es", "hoy vamos a ver los objetivos"), "hoy vamos a ver los objetivos");
@@ -50,4 +50,9 @@ assert.equal(porResumir(dichos, 0, 10 * M, 10 * M), null); // aún puede cambiar
 assert.deepEqual(porResumir(dichos, 0, 10 * M, 11 * M), { hasta: 10 * M, trozos: dichos.slice(0, 3) });
 assert.deepEqual(porResumir(dichos, 10 * M, 10 * M, 60 * M), { hasta: 22 * M, trozos: [dichos[3]] });
 assert.equal(porResumir(dichos, 40 * M, 10 * M, 60 * M), null);
+
+const dibujo = "Para el viernes me entregan un dibujo del ciclo del agua con sus etapas.";
+assert.equal(yaPedido("Listo muchachos, eso es todo por hoy no olviden el dibujo para el viernes.", dibujo), true);
+for (const no of ["No olviden el dibujo para el lunes.", "No olviden el dibujo y el libro para el viernes.", "Para el viernes traigan el dibujo.", "No olviden eso."])
+  assert.equal(yaPedido(no, dibujo), false, no);
 console.log("ok");

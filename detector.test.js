@@ -1,6 +1,6 @@
 // Ejecutar: node detector.test.js
 const assert = require("node:assert");
-const { detectarPreguntas, crearSeguimiento, minutosDe, detectarTiempos, detectarPendientes, crearVigia } = require("./detector.js");
+const { detectarPreguntas, crearSeguimiento, minutosDe, detectarTiempos, detectarPendientes, crearVigia, vaDirigida, esPreguntaClara, mismaPregunta, sigueLaPregunta } = require("./detector.js");
 const textos = (t) => detectarPreguntas(t).map((p) => p.texto);
 
 assert.deepEqual(textos("Hoy vemos Roma. ¿Quién fue Julio César? Bien."), ["¿Quién fue Julio César?"]);
@@ -47,10 +47,52 @@ const largo = detectarPendientes(`${"bla ".repeat(200)}para mañana lean ${"bla 
 assert.ok(largo.includes("para mañana lean") && largo.length < 300);
 
 const vigilar = crearVigia();
-assert.equal(vigilar("Hola a todos.", "Andrés, Juan Pablo", 0), "");
-assert.equal(vigilar("Hola a todos. A ver, andres", "Andrés, Juan Pablo", 300), "A ver, andres");
-assert.equal(vigilar("Hola a todos. A ver, Andrés, dinos", "Andrés, Juan Pablo", 600), ""); // la misma mención
-assert.equal(vigilar("A ver, Andrés, dinos. Gracias. Juan Pablo, sigue.", "Andrés, Juan Pablo", 30_000), "Juan Pablo, sigue.");
-assert.equal(crearVigia()("Andresito llegó", "Andrés", 0), "");
+assert.equal(vigilar("Hola a todos.", "Tomás, Juan Pablo", 0), "");
+assert.equal(vigilar("Hola a todos. A ver, tomas", "Tomás, Juan Pablo", 300), "A ver, tomas");
+assert.equal(vigilar("Hola a todos. A ver, Tomás, dinos", "Tomás, Juan Pablo", 600), ""); // la misma mención
+assert.equal(vigilar("A ver, Tomás, dinos. Gracias. Juan Pablo, sigue.", "Tomás, Juan Pablo", 30_000), "Juan Pablo, sigue.");
+assert.equal(crearVigia()("Tomasito llegó", "Tomás", 0), "");
 assert.equal(crearVigia()("Hola", " , ", 0), "");
+
+const dirigida = (texto, nombres = "Ana") => vaDirigida(texto, textos(texto).at(-1), nombres);
+for (const si of ["Ana, ¿qué es un átomo?", "Muy bien. A ver, ana. ¿Qué es un átomo?", "¿Qué es un átomo? Ana, dinos."])
+  assert.equal(dirigida(si), true, si);
+for (const no of ["¿Qué es un átomo?", "Gracias, Ana. Eso era todo. ¿Qué es un átomo?", "Mañana, ¿qué es lo que toca?"])
+  assert.equal(dirigida(no), false, no);
+assert.equal(dirigida("Ana, ¿qué es un átomo?", ""), false); // sin nombre en Ajustes
+
+// Subtítulos reales de Meet: sin signos, con el nombre delante y dos preguntas pegadas.
+const conNombre = (t) => detectarPreguntas(t, "Tomás, Rojas").map((p) => [p.texto, vaDirigida(t, p.texto, "Tomás, Rojas")]);
+const tarea = "Para el viernes me entregan un dibujo del ciclo del agua con sus etapas y una explicación de media página es en parejas.";
+const paraTomas = "Tomás qué pasa con el agua cuando el sol calienta";
+assert.deepEqual(conNombre(`${tarea} ${paraTomas}`), [[paraTomas, true]]); // la tarea va a Pendientes
+assert.deepEqual(conNombre(`${tarea} ${paraTomas} Alguien me puede decir cómo se forman las nubes?`), [
+  [paraTomas, true], ["Alguien me puede decir cómo se forman las nubes?", false],
+]);
+assert.deepEqual(conNombre("Eso es en parejas tomas que pasa con el agua"), [["tomas que pasa con el agua", true]]);
+assert.deepEqual(conNombre("Tomás Alejandro qué pasa con el agua"), [["Tomás Alejandro qué pasa con el agua", true]]);
+assert.deepEqual(conNombre("Tomás Qué pasa con el agua"), [["Qué pasa con el agua", true]]);
+assert.deepEqual(detectarPendientes(`${tarea} ${paraTomas}`).map((p) => p.texto), [tarea]);
+assert.deepEqual(textos("Para la próxima clase investiguen el ciclo del agua."), []);
+assert.deepEqual(conNombre("Tomás explícanos el ciclo del agua").length, 1);
+assert.deepEqual(conNombre("¿Qué es un átomo? Tomás qué pasa con el agua"), [["¿Qué es un átomo?", false], ["Tomás qué pasa con el agua", true]]);
+for (const no of ["Tomás que les vaya muy bien", "Muy bien Tomás gracias por participar", "Los tomasitos qué pasa con ellos ahora", "Listo muchachos, eso es todo por hoy no olviden el dibujo para el viernes."])
+  assert.deepEqual(conNombre(no), [], no);
+
+// Lo que la IA no puede descartar, y las muletillas que ni se le mandan.
+const noche = "Alguien me puede decir porque existe el día y la noche?";
+assert.deepEqual(conNombre(`Tomás cuánto se demora la tierra en darle la vuelta al Sol ${noche} ${noche}`).map(([t]) => t), ["Tomás cuánto se demora la tierra en darle la vuelta al Sol", noche, noche]);
+for (const si of [noche, "¿Qué es un átomo?", "En el ciclo del agua, ¿qué pasa primero?"]) assert.equal(esPreguntaClara(si), true, si);
+for (const no of ["¿La Tierra gira o no gira?", "Escriban un ejemplo por favor."]) assert.equal(esPreguntaClara(no), false, no);
+for (const no of ["¿Sí me escuchan todos?", "¿Alguien tiene alguna duda?", "Hasta ahí, ¿alguna duda muchachos?", "¿Se entiende más o todavía no?", "¿Se ve la pantalla?", "¿Cómo van con eso?"])
+  assert.deepEqual(textos(no), [], no);
+assert.equal(textos("¿Se ve afectada la Tierra por el Sol?").length, 1);
+
+const estaciones = "Alguien me puede decir porque hay estaciones del año?";
+for (const si of ["Alguien me puede decir porque hay estaciones en el año?", "Alguien me puede decir por que hay estaciones del año".replace("por que", "porque"), "Alguien me puede decir porque hay estacione del año?"])
+  assert.equal(mismaPregunta(estaciones, si), true, si);
+for (const [a, b] of [["¿Qué es el sol?", "¿Qué es el mar?"], ["¿Cuál es el planeta más grande?", "¿Cuál es el planeta más pequeño?"], ["¿Cuánto pesa la Luna?", "¿Cuánto pesa la Tierra?"], ["¿Quién fue primero?", "¿Quién no fue primero?"]])
+  assert.equal(mismaPregunta(a, b), false, b);
+assert.equal(sigueLaPregunta("Tomás qué pasa con el agua", "Tomás qué pasa con el agua cuando el sol calienta"), true);
+assert.equal(sigueLaPregunta("Tomás qué pasa con el agua", "Tomás qué pasa con la Luna"), false);
 console.log("ok");

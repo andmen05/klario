@@ -1,8 +1,11 @@
 const seguir = crearSeguimiento();
 const seguirTiempos = crearSeguimiento();
 const seguirPendientes = crearSeguimiento();
+const seguirNombrados = crearSeguimiento();
 const vigilar = crearVigia();
-let nombre = ""; // lo entrega fondo.js: este script no puede leer los ajustes
+let nombre = ""; // lo entrega fondo.js, igual que `sonido`: este script no puede leer los ajustes
+let sonido = false;
+let sonada = { texto: "", hora: 0 }; // la última pregunta que sonó
 let leer = crearRegistro();
 
 // Se busca por etiqueta accesible: las clases CSS de Meet cambian con cada versión.
@@ -57,6 +60,13 @@ chrome.runtime.onMessage.addListener((m, _origen, contestar) => {
   if (m.tipo === "diapositiva") contestar(fotografiar(buscarPresentacion()));
 });
 
+// Suena una vez por pregunta, aunque Meet la corrija o el profe la complete.
+function avisarConSonido(pregunta, ahora) {
+  const repetida = ahora - sonada.hora < 60_000 && sigueLaPregunta(sonada.texto, pregunta);
+  sonada = { texto: pregunta, hora: ahora };
+  if (sonido && !repetida) sonar();
+}
+
 const enviar = (mensaje) => chrome.runtime.sendMessage(mensaje).catch(() => {}); // panel cerrado
 
 let clase = "";
@@ -88,13 +98,24 @@ const reloj = setInterval(() => {
   if (ahora - ultimoEnvio > 5000) enviarLineas();
   if (ahora - ultimoEstado > 2000) {
     ultimoEstado = ahora;
-    enviar({ tipo: "estado", subtitulos: Boolean(region), clase, video: Boolean(buscarPresentacion()) }).then((r) => (nombre = r?.nombre ?? nombre));
+    enviar({ tipo: "estado", subtitulos: Boolean(region), clase, video: Boolean(buscarPresentacion()) }).then((r) => {
+      nombre = r?.nombre ?? nombre;
+      sonido = r?.sonido ?? sonido;
+    });
   }
 
   const ajenos = bloques.filter((b) => !/^(tú|you)$/i.test(b.quien));
-  for (const pregunta of seguir(ajenos.flatMap((b) => detectarPreguntas(b.texto)), ahora)) {
+  const preguntas = ajenos.flatMap((b) => detectarPreguntas(b.texto, nombre).map((p) => ({ ...p, directa: vaDirigida(b.texto, p.texto, nombre) })));
+  for (const pregunta of seguir(preguntas, ahora)) {
     enviarLineas(); // el panel necesita lo último que se dijo para responder
-    enviar({ tipo: "pregunta", pregunta: pregunta.slice(-500) });
+    const directa = preguntas.some((p) => p.texto === pregunta && p.directa);
+    enviar({ tipo: "pregunta", pregunta: pregunta.slice(-500), directa });
+    if (directa) avisarConSonido(pregunta, ahora);
+  }
+  // El profe a veces pregunta primero y nombra después. La espera deja ver si el nombre empieza otra pregunta.
+  for (const pregunta of seguirNombrados(preguntas.filter((p) => p.directa).map((p) => ({ ...p, espera: 2000 })), ahora)) {
+    enviar({ tipo: "nombrado", pregunta: pregunta.slice(-500) });
+    avisarConSonido(pregunta, ahora);
   }
 
   const llamado = vigilar(ajenos.map((b) => b.texto).join(". "), nombre, ahora);

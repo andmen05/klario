@@ -48,6 +48,7 @@ const AJUSTES = {
   nombre: esTexto,
   apuntes: esTexto,
   tono: esTexto,
+  sonido: (v) => typeof v === "boolean",
   cada: (v) => [0, 5, 10, 20].includes(v),
   modo: (v) => ["todo", "actividades", "yo"].includes(v),
   destino: (v) => DESTINOS.includes(v),

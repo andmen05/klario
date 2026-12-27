@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Klario",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Tu copiloto en Google Meet: responde preguntas, guarda avisos y pendientes, y explica la diapositiva.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel", "notifications", "alarms"],
@@ -11,6 +11,6 @@
   "action": { "default_title": "Abrir Klario", "default_icon": { "16": "iconos/16.png", "32": "iconos/32.png", "48": "iconos/48.png", "128": "iconos/128.png" } },
   "side_panel": { "default_path": "panel.html" },
   "content_scripts": [
-    { "matches": ["https://meet.google.com/*"], "js": ["detector.js", "memoria.js", "contenido.js"] }
+    { "matches": ["https://meet.google.com/*"], "js": ["detector.js", "memoria.js", "sonido.js", "contenido.js"] }
   ]
 }
